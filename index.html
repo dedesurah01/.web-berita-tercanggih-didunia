@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>News App</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <style>
+    body {
+      background-color: #f4f4f9;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    .navbar { background-color: #343a40 !important; }
+    .navbar-brand, .navbar-nav .nav-link { color: #fff !important; }
+    .navbar-nav .nav-link.active { font-weight: bold; text-decoration: underline; }
+    h1 { margin-top: 30px; margin-bottom: 20px; color: #333; }
+
+    /* --- Kartu Berita --- */
+    .card {
+      transition: transform 0.2s, box-shadow 0.2s;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 20px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+    .card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+    }
+    .card img {
+      height: 180px;
+      object-fit: cover;
+      width: 100%;
+    }
+    .card-body {
+      display: flex;
+      flex-direction: column;
+      flex-grow: 1;
+    }
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+    .card-text {
+      flex-grow: 1;
+      font-size: 0.9rem;
+      color: #555;
+    }
+    .read-more-btn {
+      align-self: flex-start;
+      margin-top: 10px;
+      padding: 6px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border-radius: 6px;
+    }
+
+    /* --- Pagination & Footer --- */
+    .d-flex.justify-content-around { margin: 30px 0; }
+    footer { margin-top: 50px; }
+  </style>
+</head>
+
+<body>
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="#">NewsApp</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+          <li class="nav-item"><a class="nav-link active" href="#">Home</a></li>
+          <li class="nav-item"><a class="nav-link" href="#" id="sportsLink">Sports</a></li>
+          <li class="nav-item"><a class="nav-link" href="#" id="weatherLink">Weather</a></li>
+        </ul>
+        <form class="d-flex" id="searchForm" role="search">
+          <input class="form-control me-2" id="searchInput" type="search" placeholder="Search topic (e.g. tech)" aria-label="Search">
+          <button class="btn btn-outline-success" type="submit">Search</button>
+        </form>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Content -->
+  <div class="container">
+    <h1>News Results (<span id="resultCount">0</span> articles)</h1>
+    <div class="row"></div>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal fade" id="newsModal" tabindex="-1" aria-labelledby="newsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="newsModalLabel"></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <img id="newsModalImg" src="" class="img-fluid mb-3" alt="News Image">
+          <p id="newsModalText"></p>
+        </div>
+        <div class="modal-footer">
+          <a href="#" id="newsModalLink" class="btn btn-primary" target="_blank">Read full article</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pagination -->
+  <div class="d-flex justify-content-around">
+    <button class="btn btn-primary" id="prevPage">&lt; Previous Page</button>
+    <button class="btn btn-primary" id="nextPage">Next Page &gt;</button>
+  </div>
+
+  <!-- Footer -->
+  <footer class="bg-dark text-white text-center py-4 mt-5">
+    <div class="container">
+      <p>NewsApp © 2025 - All rights reserved.</p>
+    </div>
+  </footer>
+
+  <!-- JS -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    const apiKey = 'beecf5839300404fb3933be42f09e7e3'; // 🔹 Ganti dengan API key kamu
+    const proxy = 'https://api.allorigins.win/get?url=';
+    let currentPage = 1;
+    let currentQuery = '';
+    const pageSize = 6;
+
+    function fetchNews(query = '', page = 1) {
+      let endpoint = query
+        ? `https://newsapi.org/v2/everything?q=${encodeURIComponent(query)}&pageSize=${pageSize}&page=${page}&sortBy=publishedAt&apiKey=${apiKey}`
+        : `https://newsapi.org/v2/top-headlines?country=us&pageSize=${pageSize}&page=${page}&apiKey=${apiKey}`;
+      
+      const url = `${proxy}${encodeURIComponent(endpoint)}`;
+
+      fetch(url)
+        .then(res => res.json())
+        .then(proxyData => {
+          const data = JSON.parse(proxyData.contents);
+          const container = document.querySelector('.row');
+          container.innerHTML = '';
+          document.getElementById('resultCount').textContent = data.articles.length;
+
+          if (data.articles.length === 0) {
+            container.innerHTML = `<p class="text-center text-muted">No results found for "${query}"</p>`;
+            return;
+          }
+
+          data.articles.forEach(article => {
+            const card = `
+              <div class="col-md-4 d-flex">
+                <div class="card flex-fill">
+                  <img src="${article.urlToImage || 'https://via.placeholder.com/300x180'}" alt="News Image">
+                  <div class="card-body d-flex flex-column">
+                    <h5 class="card-title">${article.title}</h5>
+                    <p class="card-text">${article.description || ''}</p>
+                    <button type="button" class="btn btn-primary read-more-btn mt-auto"
+                      data-bs-toggle="modal" data-bs-target="#newsModal"
+                      data-title="${article.title}"
+                      data-text="${article.content || article.description || ''}"
+                      data-img="${article.urlToImage || 'https://via.placeholder.com/300x180'}"
+                      data-link="${article.url}">
+                    Read More
+                    </button>
+                  </div>
+                </div>
+              </div>
+            `;
+            container.innerHTML += card;
+          });
+
+          $('.read-more-btn').click(function () {
+            $('#newsModalLabel').text($(this).data('title'));
+            $('#newsModalText').text($(this).data('text'));
+            $('#newsModalImg').attr('src', $(this).data('img'));
+            $('#newsModalLink').attr('href', $(this).data('link'));
+          });
+        })
+        .catch(err => console.error('Error fetching news:', err));
+    }
+
+    // Search
+    document.getElementById('searchForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      currentQuery = document.getElementById('searchInput').value.trim();
+      currentPage = 1;
+      fetchNews(currentQuery, currentPage);
+    });
+
+    // Kategori cepat
+    document.getElementById('sportsLink').addEventListener('click', () => {
+      currentQuery = 'sports';
+      fetchNews(currentQuery);
+    });
+    document.getElementById('weatherLink').addEventListener('click', () => {
+      currentQuery = 'weather';
+      fetchNews(currentQuery);
+    });
+
+    // Pagination
+    document.getElementById('prevPage').addEventListener('click', () => {
+      if (currentPage > 1) {
+        currentPage--;
+        fetchNews(currentQuery, currentPage);
+      }
+    });
+
+    document.getElementById('nextPage').addEventListener('click', () => {
+      currentPage++;
+      fetchNews(currentQuery, currentPage);
+    });
+
+    // Fetch awal
+    fetchNews();
+  </script>
+</body>
+</html>
